@@ -185,7 +185,7 @@ describe("nada da unidade fixo no código do agente", () => {
 describe("migrations", () => {
   it("as migrations do agente e da agenda são só aditivas", () => {
     const migrations = readdirSync(path.join(root, "prisma", "migrations")).filter((name) => /^\d/.test(name));
-    assert.deepEqual(migrations.slice(-7), [
+    assert.deepEqual(migrations.slice(-8), [
       "20260930220000_agent_shadow_persistence",
       "20261001010000_agent_run_usage",
       "20261018120000_agenda_capacidade_e_pagamento",
@@ -193,8 +193,9 @@ describe("migrations", () => {
       "20261020200000_reservas_anteriores_novembro",
       "20261020210000_manutencao_microlocs",
       "20261030120000_trava_por_periodo",
+      "20261209180000_temporada_orcamento",
     ]);
-    for (const name of ["20260930220000_agent_shadow_persistence", "20261001010000_agent_run_usage", "20261018120000_agenda_capacidade_e_pagamento", "20261019030000_manutencoes_raiz", "20261020200000_reservas_anteriores_novembro", "20261020210000_manutencao_microlocs", "20261030120000_trava_por_periodo"]) {
+    for (const name of ["20260930220000_agent_shadow_persistence", "20261001010000_agent_run_usage", "20261018120000_agenda_capacidade_e_pagamento", "20261019030000_manutencoes_raiz", "20261020200000_reservas_anteriores_novembro", "20261020210000_manutencao_microlocs", "20261030120000_trava_por_periodo", "20261209180000_temporada_orcamento"]) {
       const sql = read(path.join(root, "prisma", "migrations", name, "migration.sql"));
       assert.doesNotMatch(sql, /\bDROP\b/i, name);
       assert.doesNotMatch(sql, /^\s*DELETE\s+FROM/im, name);

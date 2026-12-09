@@ -135,21 +135,25 @@ export function MonthCalendar({
   onChange,
   initialMonth,
   minMonth,
+  season,
 }: {
   serviceSlug: string;
   value: string;
   onChange: (date: string) => void;
   initialMonth: string;
   minMonth: string;
+  /** Link de temporada (ex.: São Luís): o calendário só libera os dias dela. */
+  season?: string;
 }) {
   const [month, setMonth] = useState(initialMonth);
   const [state, setState] = useState<{ key: string; days: CalendarDay[]; error: boolean } | null>(null);
-  const key = `${serviceSlug}|${month}`;
+  const key = `${serviceSlug}|${month}|${season ?? ""}`;
   const loading = state?.key !== key;
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/availability/month?service=${encodeURIComponent(serviceSlug)}&month=${month}`)
+    const seasonParam = season ? `&season=${encodeURIComponent(season)}` : "";
+    fetch(`/api/availability/month?service=${encodeURIComponent(serviceSlug)}&month=${month}${seasonParam}`)
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
       .then((data) => {
         if (!cancelled) setState({ key, days: data.days ?? [], error: false });
@@ -160,7 +164,7 @@ export function MonthCalendar({
     return () => {
       cancelled = true;
     };
-  }, [serviceSlug, month, key]);
+  }, [serviceSlug, month, key, season]);
 
   return (
     <div className="rounded-xl border border-white/10 bg-brand-black/40 p-3 sm:p-4">

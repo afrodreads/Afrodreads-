@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { BookingFlow } from "@/components/booking/BookingFlow";
+import { seasonBySlug } from "@/lib/seasons";
 
 // Link de orçamento individual (token privado) — nunca deve ser indexado.
 export const metadata: Metadata = {
@@ -58,6 +59,7 @@ export default async function QuotePage({
         serviceName: quote.service.name,
         servicePrice: Number(quote.servicePrice),
         isOutOfTownSeason: quote.isOutOfTownSeason,
+        season: seasonBySlug(quote.seasonSlug),
       }}
     />
   );

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { clientMonth, monthDays } from "@/lib/capacity/calendar";
 import { loadMonthData } from "@/lib/capacity/store";
+import { dayAllowed } from "@/lib/seasons";
 
 // Calendário do cliente: a cor de cada dia do mês para o serviço escolhido
 // (verde = com vagas, amarelo = última vaga, vermelho = esgotado).
@@ -11,6 +12,8 @@ export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const serviceSlug = searchParams.get("service");
   const month = searchParams.get("month");
+  // Link de temporada (ex.: São Luís): só os dias dela. Sem `season`: os dias de temporada ficam fechados.
+  const season = searchParams.get("season");
   if (!serviceSlug || !month) {
     return NextResponse.json({ error: "Parâmetros 'service' e 'month' são obrigatórios" }, { status: 400 });
   }
@@ -33,7 +36,12 @@ export async function GET(request: NextRequest) {
 
   const data = await loadMonthData(prisma, days, now);
   return NextResponse.json(
-    { month, days: clientMonth(days, service.id, data) },
+    {
+      month,
+      days: clientMonth(days, service.id, data).map((day) =>
+        dayAllowed(day.date, season) || day.status === "past" ? day : { date: day.date, status: "closed" as const },
+      ),
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

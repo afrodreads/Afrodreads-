@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { calculateDeposit } from "@/lib/pricing";
 import { formatBRL, formatDateTimeBR, formatTimeBR } from "@/lib/format";
 import { saoPauloDateKey } from "@/lib/timezone";
+import { seasonDateRange, seasonFirstMonth, type Season } from "@/lib/seasons";
 import { MonthCalendar } from "./MonthCalendar";
 
 type ServiceOption = { slug: string; name: string; minHours: number; maxHours: number; basePrice: number | null };
@@ -15,6 +16,8 @@ export type QuoteInfo = {
   serviceName: string;
   servicePrice: number;
   isOutOfTownSeason: boolean;
+  /** Temporada com dias próprios (ex.: São Luís): o calendário só mostra os dias dela. */
+  season?: Season | null;
 };
 
 // Quando vem de um orçamento (link gerado pelo admin), serviço e valor já
@@ -36,6 +39,9 @@ export function BookingFlow({ quote }: { quote?: QuoteInfo }) {
   const [serviceSlug, setServiceSlug] = useState(quote?.serviceSlug ?? "");
   // Mês atual de São Paulo: primeiro mês do calendário.
   const [currentMonth] = useState(() => saoPauloDateKey(new Date()).slice(0, 7));
+  const season = quote?.season ?? null;
+  // Link de temporada abre direto no mês dela (ex.: fevereiro para São Luís).
+  const calendarStart = season && seasonFirstMonth(season) > currentMonth ? seasonFirstMonth(season) : currentMonth;
   const [isOutOfTownSeason, setIsOutOfTownSeason] = useState(quote?.isOutOfTownSeason ?? false);
   const [priceOverrides, setPriceOverrides] = useState<Record<string, number>>({});
   const [basePrices, setBasePrices] = useState<Record<string, number | null>>({});
@@ -92,7 +98,8 @@ export function BookingFlow({ quote }: { quote?: QuoteInfo }) {
     if (!date) return;
     const key = `${serviceSlug}|${date}`;
     let cancelled = false;
-    fetch(`/api/availability?service=${serviceSlug}&date=${date}`)
+    const seasonParam = season ? `&season=${encodeURIComponent(season.slug)}` : "";
+    fetch(`/api/availability?service=${serviceSlug}&date=${date}${seasonParam}`)
       .then((res) => res.json())
       .then((data) => data.slots ?? [])
       .catch(() => [])
@@ -102,7 +109,7 @@ export function BookingFlow({ quote }: { quote?: QuoteInfo }) {
     return () => {
       cancelled = true;
     };
-  }, [date, serviceSlug]);
+  }, [date, serviceSlug, season]);
 
   async function handleSubmit() {
     setSubmitting(true);
@@ -151,8 +158,20 @@ export function BookingFlow({ quote }: { quote?: QuoteInfo }) {
           <p className="mt-1 text-lg font-semibold text-brand-white">{quote.serviceName}</p>
           <p className="text-sm text-brand-white/70">
             {formatBRL(quote.servicePrice)}
-            {quote.isOutOfTownSeason && " · Atendimento fora de São Paulo"}
+            {quote.season
+              ? ` · Atendimento em ${quote.season.city}`
+              : quote.isOutOfTownSeason && " · Atendimento fora de São Paulo"}
           </p>
+          {quote.season && (
+            <div className="mt-3 border-t border-brand-yellow/20 pt-3 text-sm text-brand-white/80">
+              <p>
+                <span className="font-semibold text-brand-yellow">{quote.season.city}</span> · de{" "}
+                {seasonDateRange(quote.season)}
+              </p>
+              <p className="mt-1 font-semibold text-brand-white">{quote.season.place}</p>
+              <p className="text-brand-white/60">{quote.season.address}</p>
+            </div>
+          )}
         </div>
       )}
 
@@ -234,8 +253,9 @@ export function BookingFlow({ quote }: { quote?: QuoteInfo }) {
                   serviceSlug={serviceSlug}
                   value={date}
                   onChange={setDate}
-                  initialMonth={currentMonth}
-                  minMonth={currentMonth}
+                  initialMonth={calendarStart}
+                  minMonth={calendarStart}
+                  season={season?.slug}
                 />
               )}
             </div>

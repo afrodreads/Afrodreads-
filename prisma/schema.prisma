@@ -230,6 +230,9 @@ model Quote {
 
   servicePrice      Decimal @db.Decimal(10, 2)
   isOutOfTownSeason Boolean @default(false)
+  // Temporada fora de SP com dias próprios (src/lib/seasons.ts). Nulo = estúdio de SP
+  // ou temporada antiga sem datas fixas.
+  seasonSlug        String?
   paymentOptions    QuotePaymentOptions @default(CLIENT_CHOICE)
 
   status    QuoteStatus @default(SENT)

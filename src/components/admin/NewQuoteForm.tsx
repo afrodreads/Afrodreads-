@@ -4,6 +4,13 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatBRL } from "@/lib/format";
 import { QUOTE_CHOICE_LABEL, type QuotePaymentChoices } from "@/lib/paymentOptions";
+import { seasonBySlug, seasonDateRange, upcomingSeasons } from "@/lib/seasons";
+import { saoPauloDateKey } from "@/lib/timezone";
+
+// Onde será o atendimento: estúdio de SP, uma temporada com dias próprios
+// (ex.: São Luís) ou outra temporada fora de SP sem datas fixas.
+const STUDIO = "estudio";
+const OTHER_TRIP = "fora-de-sp";
 
 type ServiceOption = { slug: string; name: string; basePrice: number | null };
 
@@ -17,7 +24,10 @@ export function NewQuoteForm() {
   const servicePrice = priceOverrides[serviceSlug] ?? basePrices[serviceSlug] ?? 0;
   const setServicePrice = (value: number) =>
     setPriceOverrides((prev) => ({ ...prev, [serviceSlug]: value }));
-  const [isOutOfTownSeason, setIsOutOfTownSeason] = useState(false);
+  const [location, setLocation] = useState(STUDIO);
+  const [seasons] = useState(() => upcomingSeasons(saoPauloDateKey(new Date())));
+  const season = seasonBySlug(location);
+  const isOutOfTownSeason = location !== STUDIO;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
@@ -49,7 +59,7 @@ export function NewQuoteForm() {
       const response = await fetch("/api/admin/quotes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ serviceSlug, servicePrice, isOutOfTownSeason, paymentOptions }),
+        body: JSON.stringify({ serviceSlug, servicePrice, isOutOfTownSeason, seasonSlug: season?.slug ?? null, paymentOptions }),
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
@@ -72,8 +82,11 @@ export function NewQuoteForm() {
         : paymentOptions === "FULL_ONLY"
           ? "Para garantir o horário, é só pagar pelo próprio link."
           : "Para garantir o horário, você escolhe: pagar só o sinal ou já pagar o valor total.";
+    const where = season
+      ? ` em ${season.city} (de ${seasonDateRange(season)}, no ${season.place}: ${season.address})`
+      : "";
     const message = [
-      `Oi! Aqui é da Afro Dreads 💛 Segue o seu link para agendar ${service?.name ?? "o serviço"} (valor: ${formatBRL(servicePrice)}):`,
+      `Oi! Aqui é da Afro Dreads 💛 Segue o seu link para agendar ${service?.name ?? "o serviço"}${where} (valor: ${formatBRL(servicePrice)}):`,
       generatedUrl,
       `No link você vê os dias com vaga e escolhe o melhor para você. ${howToPay} O horário fica reservado enquanto você paga, e o link vale por 48 horas.`,
     ].join("\n\n");
@@ -131,15 +144,27 @@ export function NewQuoteForm() {
         </select>
       </div>
 
-      <label className="flex items-center gap-3 text-sm text-brand-white/80">
-        <input
-          type="checkbox"
-          checked={isOutOfTownSeason}
-          onChange={(e) => setIsOutOfTownSeason(e.target.checked)}
-          className="h-4 w-4 accent-brand-yellow"
-        />
-        Atendimento por temporada, fora de São Paulo
-      </label>
+      <div>
+        <label className="mb-2 block text-sm font-medium text-brand-white/80">Local do atendimento</label>
+        <select
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+          className="rounded-lg border border-white/20 bg-brand-black px-4 py-3 text-brand-white"
+        >
+          <option value={STUDIO}>Estúdio em São Paulo</option>
+          {seasons.map((s) => (
+            <option key={s.slug} value={s.slug}>
+              {s.city} · {seasonDateRange(s)}
+            </option>
+          ))}
+          <option value={OTHER_TRIP}>Outra temporada fora de SP (sem datas fixas)</option>
+        </select>
+        {season && (
+          <p className="mt-2 text-xs text-brand-white/60">
+            O link só mostra os dias de {seasonDateRange(season)} em {season.city}. Sinal de 50%.
+          </p>
+        )}
+      </div>
 
       <button
         type="submit"

@@ -68,6 +68,7 @@ export async function POST(
       scheduledStart: new Date(data.scheduledStart),
       servicePrice: Number(quote.servicePrice),
       isOutOfTownSeason: quote.isOutOfTownSeason,
+      seasonSlug: quote.seasonSlug,
       clientName: data.clientName,
       clientEmail: data.clientEmail,
       clientPhone: data.clientPhone,
