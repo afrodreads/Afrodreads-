@@ -230,6 +230,11 @@ model Quote {
 
   servicePrice      Decimal @db.Decimal(10, 2)
   isOutOfTownSeason Boolean @default(false)
+  // Dias que o link oferece (escolhidos no painel). Nulos = qualquer dia com vaga.
+  availableFrom     DateTime? @db.Date
+  availableTo       DateTime? @db.Date
+  // Temporada fora de SP digitada no painel (ex.: "São Luís - Babaçu Studio").
+  seasonName        String?
   paymentOptions    QuotePaymentOptions @default(CLIENT_CHOICE)
 
   status    QuoteStatus @default(SENT)

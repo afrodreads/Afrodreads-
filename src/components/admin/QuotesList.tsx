@@ -16,6 +16,8 @@ export type AdminQuote = {
   serviceName: string;
   servicePrice: number;
   isOutOfTownSeason: boolean;
+  seasonName: string | null;
+  dayRange: string | null;
   status: string;
   expiresAt: string;
   createdAt: string;
@@ -90,7 +92,8 @@ function QuoteCard({
           <p className="font-semibold text-brand-white">{quote.serviceName}</p>
           <p className="text-sm text-brand-white/60">
             {formatBRL(quote.servicePrice)}
-            {quote.isOutOfTownSeason && " · Fora de SP"} · Criado em{" "}
+            {quote.seasonName ? ` · ${quote.seasonName}` : quote.isOutOfTownSeason && " · Fora de SP"}
+            {quote.dayRange && ` · ${quote.dayRange}`} · Criado em{" "}
             {formatDateTimeBR(new Date(quote.createdAt))}
           </p>
         </div>

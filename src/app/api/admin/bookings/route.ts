@@ -33,6 +33,7 @@ const REASON_LABEL: Record<string, string> = {
   ...REJECTION_LABEL,
   blocked_day: "Dia bloqueado",
   outside_grid: "Fora da grade (dia fechado ou horário diferente de 10h/15h)",
+  outside_quote_days: "Fora das datas do orçamento",
 };
 
 export async function POST(request: NextRequest) {

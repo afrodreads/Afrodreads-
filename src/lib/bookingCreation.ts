@@ -4,6 +4,7 @@ import { offeredPeriod, periodOfStart } from "./schedule";
 import { saoPauloDateKey, saoPauloDayAsUtcMidnight } from "./timezone";
 import { checkAdd, type DayBooking, type Period, type Rejection, type RuleBook } from "./capacity/engine";
 import { fitsLocks } from "./blockedPeriods";
+import { dayInRange, type DayRange } from "./quoteDays";
 
 // Núcleo da criação de agendamento, sem acesso direto ao banco: quem chama
 // injeta o `store` (Prisma em produção, um fake nos testes).
@@ -29,6 +30,8 @@ export type CreateBookingInput = {
   scheduledStart: Date;
   servicePrice: number;
   isOutOfTownSeason: boolean;
+  /** Dias que o orçamento oferece (escolhidos no painel). Vazio = qualquer dia. */
+  allowedDays?: DayRange | null;
   clientName: string;
   clientEmail: string;
   clientPhone: string;
@@ -38,7 +41,7 @@ export type CreateBookingInput = {
 
 export type CreateBookingResult =
   | { booking: Booking }
-  | { error: string; status: number; reason?: Rejection | "blocked_day" | "outside_grid" };
+  | { error: string; status: number; reason?: Rejection | "blocked_day" | "outside_grid" | "outside_quote_days" };
 
 export type NewBookingData = {
   clientName: string;
@@ -107,6 +110,10 @@ export async function createBooking(
   // Cliente: só a grade (segunda a sábado, 10h ou 15h). Encaixe: qualquer dia, mas 10h ou 15h.
   const period = forced ? periodOfStart(start) : offeredPeriod(start);
   if (!period) return { error: UNAVAILABLE, status: 409, reason: "outside_grid" };
+  // O link do orçamento só vale para os dias escolhidos no painel.
+  if (!forced && !dayInRange(saoPauloDateKey(start), input.allowedDays)) {
+    return { error: UNAVAILABLE, status: 409, reason: "outside_quote_days" };
+  }
 
   const day = saoPauloDayAsUtcMidnight(start);
 

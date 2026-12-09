@@ -5,6 +5,7 @@ import { loadDayBlockedPeriods, loadDayBookings, loadRuleBook } from "@/lib/capa
 import { fitsLocks } from "@/lib/blockedPeriods";
 import { openPeriods, periodStart } from "@/lib/schedule";
 import { parseDateKey } from "@/lib/timezone";
+import { dayInRange } from "@/lib/quoteDays";
 
 // Horários livres de um dia para um serviço: manhã (10h) e/ou tarde (15h),
 // conforme as regras de capacidade do cadastro de serviços.
@@ -29,6 +30,11 @@ export async function GET(request: NextRequest) {
   const date = parseDateKey(dateParam);
   if (!date) {
     return NextResponse.json({ error: "Data inválida. Use o formato AAAA-MM-DD." }, { status: 400 });
+  }
+
+  // Fora do período do orçamento, nenhum horário.
+  if (!dayInRange(dateParam, { from: searchParams.get("from"), to: searchParams.get("to") })) {
+    return NextResponse.json({ slots: [] });
   }
 
   const now = new Date();

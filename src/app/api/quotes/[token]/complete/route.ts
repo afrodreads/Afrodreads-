@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createBooking } from "@/lib/booking";
 import { linkBookingToCustomerBestEffort } from "@/lib/conversations/wiring";
+import { dateKeyOf } from "@/lib/quoteDays";
 
 const completeQuoteSchema = z.object({
   scheduledStart: z.string().datetime(),
@@ -68,6 +69,7 @@ export async function POST(
       scheduledStart: new Date(data.scheduledStart),
       servicePrice: Number(quote.servicePrice),
       isOutOfTownSeason: quote.isOutOfTownSeason,
+      allowedDays: { from: dateKeyOf(quote.availableFrom), to: dateKeyOf(quote.availableTo) },
       clientName: data.clientName,
       clientEmail: data.clientEmail,
       clientPhone: data.clientPhone,

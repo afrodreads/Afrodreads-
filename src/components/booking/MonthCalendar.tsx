@@ -51,10 +51,13 @@ export function MonthGrid({
   onSelect,
   isSelectable,
   dayExtra,
+  rangeEnd,
 }: {
   month: string;
   days: CalendarDay[];
   selected: string | null;
+  /** Último dia de um intervalo que começa em `selected` (painel de orçamentos). */
+  rangeEnd?: string | null;
   onSelect: (date: string) => void;
   isSelectable: (day: CalendarDay) => boolean;
   dayExtra?: (day: CalendarDay) => string;
@@ -77,7 +80,8 @@ export function MonthGrid({
         {days.map((day) => {
           const style = STATUS_STYLE[day.status];
           const selectable = isSelectable(day);
-          const isSelected = selected === day.date;
+          const isSelected =
+            selected === day.date || (!!selected && !!rangeEnd && day.date > selected && day.date <= rangeEnd);
           const number = Number(day.date.slice(8, 10));
           const extra = dayExtra?.(day);
           return (
@@ -135,21 +139,33 @@ export function MonthCalendar({
   onChange,
   initialMonth,
   minMonth,
+  from,
+  to,
+  rangeEnd,
+  allowFullDays,
 }: {
   serviceSlug: string;
   value: string;
   onChange: (date: string) => void;
   initialMonth: string;
   minMonth: string;
+  /** Período do orçamento: os dias fora dele aparecem fechados. */
+  from?: string | null;
+  to?: string | null;
+  /** Painel: fim do intervalo que está sendo escolhido (começa em `value`). */
+  rangeEnd?: string | null;
+  /** Painel: deixa escolher também dias esgotados (para montar o intervalo). */
+  allowFullDays?: boolean;
 }) {
   const [month, setMonth] = useState(initialMonth);
   const [state, setState] = useState<{ key: string; days: CalendarDay[]; error: boolean } | null>(null);
-  const key = `${serviceSlug}|${month}`;
+  const rangeQuery = `${from ? `&from=${from}` : ""}${to ? `&to=${to}` : ""}`;
+  const key = `${serviceSlug}|${month}|${rangeQuery}`;
   const loading = state?.key !== key;
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/availability/month?service=${encodeURIComponent(serviceSlug)}&month=${month}`)
+    fetch(`/api/availability/month?service=${encodeURIComponent(serviceSlug)}&month=${month}${rangeQuery}`)
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
       .then((data) => {
         if (!cancelled) setState({ key, days: data.days ?? [], error: false });
@@ -160,7 +176,7 @@ export function MonthCalendar({
     return () => {
       cancelled = true;
     };
-  }, [serviceSlug, month, key]);
+  }, [serviceSlug, month, key, rangeQuery]);
 
   return (
     <div className="rounded-xl border border-white/10 bg-brand-black/40 p-3 sm:p-4">
@@ -194,8 +210,11 @@ export function MonthCalendar({
           month={month}
           days={state!.days}
           selected={value || null}
+          rangeEnd={rangeEnd}
           onSelect={onChange}
-          isSelectable={(day) => day.status === "green" || day.status === "yellow"}
+          isSelectable={(day) =>
+            day.status === "green" || day.status === "yellow" || (!!allowFullDays && day.status === "red")
+          }
         />
       )}
       <CalendarLegend />

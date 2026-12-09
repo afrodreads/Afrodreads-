@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { NewQuoteForm } from "@/components/admin/NewQuoteForm";
 import { QuotesList } from "@/components/admin/QuotesList";
+import { dateKeyOf, formatDayRange } from "@/lib/quoteDays";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,11 @@ export default async function AdminQuotesPage() {
     serviceName: quote.service.name,
     servicePrice: Number(quote.servicePrice),
     isOutOfTownSeason: quote.isOutOfTownSeason,
+    seasonName: quote.seasonName,
+    dayRange:
+      quote.availableFrom && quote.availableTo
+        ? formatDayRange(dateKeyOf(quote.availableFrom)!, dateKeyOf(quote.availableTo)!)
+        : null,
     status: quote.status,
     expiresAt: quote.expiresAt.toISOString(),
     createdAt: quote.createdAt.toISOString(),
