@@ -5,7 +5,6 @@ import { REJECTION_LABEL, type Rejection } from "@/lib/capacity/engine";
 import { linkBookingToCustomerBestEffort } from "@/lib/conversations/wiring";
 import { periodStart } from "@/lib/schedule";
 import { parseDateKey } from "@/lib/timezone";
-import { seasonOfDay } from "@/lib/seasons";
 
 // Encaixe manual pelo painel (só administradores: /api/admin/* exige o login
 // do admin no proxy). Com `force`, ignora as regras de capacidade e o bloqueio
@@ -34,7 +33,7 @@ const REASON_LABEL: Record<string, string> = {
   ...REJECTION_LABEL,
   blocked_day: "Dia bloqueado",
   outside_grid: "Fora da grade (dia fechado ou horário diferente de 10h/15h)",
-  outside_season: "Dia reservado para uma temporada fora de SP (marque \"Atendimento por temporada\") ou fora dela",
+  outside_quote_days: "Fora das datas do orçamento",
 };
 
 export async function POST(request: NextRequest) {
@@ -51,8 +50,6 @@ export async function POST(request: NextRequest) {
     scheduledStart: periodStart(day, data.period),
     servicePrice: data.servicePrice,
     isOutOfTownSeason: data.isOutOfTownSeason,
-    // Agendamento de temporada no painel: vale para os dias da temporada daquela data.
-    seasonSlug: data.isOutOfTownSeason ? seasonOfDay(data.date)?.slug ?? null : null,
     clientName: data.clientName,
     clientEmail: data.clientEmail,
     clientPhone: data.clientPhone,

@@ -344,35 +344,33 @@ describe("createBooking: encaixe manual pelo painel (só administradores)", () =
   });
 });
 
-describe("createBooking: temporada de São Luís (1 a 5/02/2027)", () => {
-  const SLZ = "sao-luis-2027-02";
+describe("createBooking: datas do orçamento escolhidas no painel", () => {
+  const SLZ = { from: "2027-02-01", to: "2027-02-05" };
   const feb3 = sp("2027-02-03T10:00:00"); // quarta
 
-  it("link de São Luís agenda nos dias da temporada, com sinal de 50%", async () => {
+  it("agenda dentro do período, com sinal de 50% na temporada", async () => {
     const store = new FakeStore();
-    const result = await createBooking(baseInput({ scheduledStart: feb3, isOutOfTownSeason: true, seasonSlug: SLZ }), store, NOW);
+    const result = await createBooking(baseInput({ scheduledStart: feb3, isOutOfTownSeason: true, allowedDays: SLZ }), store, NOW);
     assert.ok("booking" in result);
     assert.equal(store.created[0].depositIsPercentage, true);
     assert.equal(store.created[0].depositAmount, 200);
   });
 
-  it("link de São Luís recusa dias fora da temporada", async () => {
+  it("recusa dia fora do período do orçamento", async () => {
     const store = new FakeStore();
-    const result = await createBooking(baseInput({ scheduledStart: sp("2027-02-08T10:00:00"), isOutOfTownSeason: true, seasonSlug: SLZ }), store, NOW);
-    assert.equal("error" in result && result.reason, "outside_season");
+    const result = await createBooking(baseInput({ scheduledStart: sp("2027-02-08T10:00:00"), allowedDays: SLZ }), store, NOW);
+    assert.equal("error" in result && result.reason, "outside_quote_days");
     assert.equal(store.created.length, 0);
   });
 
-  it("link comum (SP) recusa os dias de São Luís", async () => {
+  it("sem período, segue valendo qualquer dia com vaga", async () => {
     const store = new FakeStore();
-    const result = await createBooking(baseInput({ scheduledStart: feb3 }), store, NOW);
-    assert.equal("error" in result && result.reason, "outside_season");
-    assert.equal(store.created.length, 0);
+    assert.ok("booking" in (await createBooking(baseInput({ scheduledStart: feb3, allowedDays: { from: null, to: null } }), store, NOW)));
   });
 
-  it("encaixe forçado pelo painel passa em qualquer caso", async () => {
+  it("encaixe forçado pelo painel passa fora do período", async () => {
     const store = new FakeStore();
     const admin = { force: true, reason: "Exceção combinada com a cliente", status: "CONFIRMED" as const };
-    assert.ok("booking" in (await createBooking(baseInput({ scheduledStart: feb3, admin }), store, NOW)));
+    assert.ok("booking" in (await createBooking(baseInput({ scheduledStart: sp("2027-02-08T10:00:00"), allowedDays: SLZ, admin }), store, NOW)));
   });
 });

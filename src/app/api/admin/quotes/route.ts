@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { nanoid } from "nanoid";
 import { prisma } from "@/lib/prisma";
-import { seasonBySlug } from "@/lib/seasons";
+import { parseDateKey } from "@/lib/timezone";
 
 const QUOTE_EXPIRATION_HOURS = 48;
 
@@ -10,8 +10,11 @@ const createQuoteSchema = z.object({
   serviceSlug: z.string(),
   servicePrice: z.number().positive(),
   isOutOfTownSeason: z.boolean().default(false),
-  // Temporada com dias próprios (ex.: "sao-luis-2027-02"). O link só mostra os dias dela.
-  seasonSlug: z.string().max(60).nullish(),
+  // Período que o link oferece ("AAAA-MM-DD"), escolhido no calendário do painel.
+  availableFrom: z.string().nullish(),
+  availableTo: z.string().nullish(),
+  // Temporada fora de SP digitada no painel (ex.: "São Luís - Babaçu Studio").
+  seasonName: z.string().trim().max(200).nullish(),
   // O que o cliente pode pagar no checkout: escolher, só sinal ou só o valor total.
   paymentOptions: z.enum(["CLIENT_CHOICE", "DEPOSIT_ONLY", "FULL_ONLY"]).default("CLIENT_CHOICE"),
 });
@@ -28,10 +31,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Serviço não encontrado" }, { status: 404 });
   }
 
-  const season = data.seasonSlug ? seasonBySlug(data.seasonSlug) : null;
-  if (data.seasonSlug && !season) {
-    return NextResponse.json({ error: "Temporada não encontrada" }, { status: 400 });
+  const availableFrom = data.availableFrom ? parseDateKey(data.availableFrom) : null;
+  const availableTo = data.availableTo ? parseDateKey(data.availableTo) : null;
+  if ((data.availableFrom && !availableFrom) || (data.availableTo && !availableTo)) {
+    return NextResponse.json({ error: "Data inválida" }, { status: 400 });
   }
+  if (availableFrom && availableTo && availableTo < availableFrom) {
+    return NextResponse.json({ error: "A data final vem antes da inicial." }, { status: 400 });
+  }
+  const seasonName = data.seasonName || null;
 
   const token = nanoid(24);
   const expiresAt = new Date(Date.now() + QUOTE_EXPIRATION_HOURS * 60 * 60 * 1000);
@@ -42,8 +50,10 @@ export async function POST(request: NextRequest) {
       serviceId: service.id,
       servicePrice: data.servicePrice,
       // Temporada fora de SP sempre usa o sinal de 50%.
-      isOutOfTownSeason: data.isOutOfTownSeason || season !== null,
-      seasonSlug: season?.slug ?? null,
+      isOutOfTownSeason: data.isOutOfTownSeason || seasonName !== null,
+      availableFrom,
+      availableTo,
+      seasonName,
       paymentOptions: data.paymentOptions,
       expiresAt,
     },

@@ -5,7 +5,7 @@ import { loadDayBlockedPeriods, loadDayBookings, loadRuleBook } from "@/lib/capa
 import { fitsLocks } from "@/lib/blockedPeriods";
 import { openPeriods, periodStart } from "@/lib/schedule";
 import { parseDateKey } from "@/lib/timezone";
-import { dayAllowed } from "@/lib/seasons";
+import { dayInRange } from "@/lib/quoteDays";
 
 // Horários livres de um dia para um serviço: manhã (10h) e/ou tarde (15h),
 // conforme as regras de capacidade do cadastro de serviços.
@@ -13,7 +13,6 @@ export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const serviceSlug = searchParams.get("service");
   const dateParam = searchParams.get("date");
-  const season = searchParams.get("season");
 
   if (!serviceSlug || !dateParam) {
     return NextResponse.json(
@@ -33,8 +32,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Data inválida. Use o formato AAAA-MM-DD." }, { status: 400 });
   }
 
-  // Dias de temporada só no link dela (ver src/lib/seasons.ts).
-  if (!dayAllowed(dateParam, season)) return NextResponse.json({ slots: [] });
+  // Fora do período do orçamento, nenhum horário.
+  if (!dayInRange(dateParam, { from: searchParams.get("from"), to: searchParams.get("to") })) {
+    return NextResponse.json({ slots: [] });
+  }
 
   const now = new Date();
   const periods = openPeriods(date, now);
